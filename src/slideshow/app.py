@@ -1,4 +1,5 @@
 import os
+import collections
 import sys
 import ctypes
 import random
@@ -55,7 +56,7 @@ class SlideshowApp:
         self.is_paused = False
         self.is_fullscreen = False
         self.is_always_on_top = False
-        self.filter_mode: str = "ALL"  # "ALL", "FAVORITES", "UNLIKES"
+        self.filter_mode: str = "ALL"  # "ALL", "FAVORITES", "NO_UNLIKES", "UNLIKES"
         self.enhancement_enabled = True
         self.show_status_icons = True
         self.help_window: Optional[tk.Toplevel] = None
@@ -262,10 +263,15 @@ class SlideshowApp:
 
         if "sort_order" in cfg:
             val = str(cfg["sort_order"]).strip().lower()
-            for s in SortOrder:
-                if s.name.lower() == val or s.value.lower() == val:
-                    self.sort_order = s
-                    break
+            if val in ("date", "data"):
+                self.sort_order = SortOrder.DATE_DESC
+            elif val in ("name", "nome"):
+                self.sort_order = SortOrder.NAME_ASC
+            else:
+                for s in SortOrder:
+                    if s.name.lower() == val or s.value.lower() == val:
+                        self.sort_order = s
+                        break
 
         if "caption_mode" in cfg:
             val = str(cfg["caption_mode"]).strip().lower()
@@ -311,6 +317,12 @@ class SlideshowApp:
                 self.show_toast("Nenhuma foto favoritada nesta pasta!", duration_ms=2500)
                 self.filter_mode = "ALL"
                 base_paths = self.raw_image_paths
+        elif self.filter_mode == "NO_UNLIKES":
+            base_paths = [p for p in base_paths if not self.favorites.is_unliked(p)]
+            if not base_paths:
+                self.show_toast("Todas as fotos desta pasta estão com unlike!", duration_ms=2500)
+                self.filter_mode = "ALL"
+                base_paths = self.raw_image_paths
         elif self.filter_mode == "UNLIKES":
             base_paths = [p for p in base_paths if self.favorites.is_unliked(p)]
             if not base_paths:
@@ -322,15 +334,50 @@ class SlideshowApp:
             shuffled = list(base_paths)
             random.shuffle(shuffled)
             self.playlist = shuffled
-        elif self.sort_order == SortOrder.DATE:
-            def get_mtime(p):
-                try:
-                    return os.path.getmtime(p)
-                except OSError:
-                    return 0
-            self.playlist = sorted(base_paths, key=get_mtime)
-        elif self.sort_order == SortOrder.NAME:
-            self.playlist = sorted(base_paths, key=lambda p: p.lower())
+        elif self.sort_order in (SortOrder.DATE_DESC, SortOrder.DATE_ASC):
+            is_desc = (self.sort_order == SortOrder.DATE_DESC)
+            mtime_cache: Dict[str, float] = {}
+
+            def get_mtime(p: str) -> float:
+                if p not in mtime_cache:
+                    try:
+                        mtime_cache[p] = os.path.getmtime(p)
+                    except OSError:
+                        mtime_cache[p] = 0.0
+                return mtime_cache[p]
+
+            folders: Dict[str, List[str]] = collections.defaultdict(list)
+            for p in base_paths:
+                folders[os.path.dirname(p)].append(p)
+
+            folder_ref_dates = {}
+            for folder, files in folders.items():
+                mtimes = [get_mtime(f) for f in files]
+                folder_ref_dates[folder] = max(mtimes) if is_desc else min(mtimes) if mtimes else 0.0
+
+            sorted_folders = sorted(folders.keys(), key=lambda f: folder_ref_dates[f], reverse=is_desc)
+
+            result = []
+            for f in sorted_folders:
+                files = folders[f]
+                files.sort(key=get_mtime, reverse=is_desc)
+                result.extend(files)
+            self.playlist = result
+        elif self.sort_order in (SortOrder.NAME_ASC, SortOrder.NAME_DESC):
+            is_desc = (self.sort_order == SortOrder.NAME_DESC)
+
+            folders: Dict[str, List[str]] = collections.defaultdict(list)
+            for p in base_paths:
+                folders[os.path.dirname(p)].append(p)
+
+            sorted_folders = sorted(folders.keys(), key=lambda f: f.lower(), reverse=is_desc)
+
+            result = []
+            for f in sorted_folders:
+                files = folders[f]
+                files.sort(key=lambda p: os.path.basename(p).lower(), reverse=is_desc)
+                result.extend(files)
+            self.playlist = result
 
         if reset_history or not self.history:
             self.history = []
@@ -624,6 +671,8 @@ class SlideshowApp:
         filter_tag = ""
         if self.filter_mode == "FAVORITES":
             filter_tag = " [Filtro: Favoritas]"
+        elif self.filter_mode == "NO_UNLIKES":
+            filter_tag = " [Filtro: Sem Unlikes]"
         elif self.filter_mode == "UNLIKES":
             filter_tag = " [Filtro: Unlikes]"
 
@@ -723,8 +772,8 @@ class SlideshowApp:
         self._update_caption_overlay(path)
 
     def toggle_filter(self, event=None):
-        """Alterna ciclo de filtros: Todas as fotos -> Apenas Favoritas -> Apenas Unlikes."""
-        modes = ["ALL", "FAVORITES", "UNLIKES"]
+        """Alterna ciclo de filtros: Todas as fotos -> Apenas Favoritas -> Sem Like + Com Like (Sem Unlikes) -> Apenas Unlikes."""
+        modes = ["ALL", "FAVORITES", "NO_UNLIKES", "UNLIKES"]
         curr_idx = modes.index(self.filter_mode) if self.filter_mode in modes else 0
         self.filter_mode = modes[(curr_idx + 1) % len(modes)]
 
@@ -732,6 +781,8 @@ class SlideshowApp:
             self.show_toast("Exibindo: Todas as Fotos", duration_ms=1800)
         elif self.filter_mode == "FAVORITES":
             self.show_toast("Filtrando: Apenas Favoritas ❤️", duration_ms=1800)
+        elif self.filter_mode == "NO_UNLIKES":
+            self.show_toast("Filtrando: Sem Like + Com Like (Sem Unlikes) ✨", duration_ms=1800)
         elif self.filter_mode == "UNLIKES":
             self.show_toast("Filtrando: Apenas Unlikes ❌", duration_ms=1800)
 
@@ -898,8 +949,14 @@ class SlideshowApp:
 
     def cycle_sort_order(self, event=None):
         """Alterna o modo de ordenação em tempo de execução."""
-        orders = [SortOrder.RANDOM, SortOrder.DATE, SortOrder.NAME]
-        curr_idx = orders.index(self.sort_order)
+        orders = [
+            SortOrder.RANDOM,
+            SortOrder.DATE_DESC,
+            SortOrder.DATE_ASC,
+            SortOrder.NAME_ASC,
+            SortOrder.NAME_DESC,
+        ]
+        curr_idx = orders.index(self.sort_order) if self.sort_order in orders else 0
         self.sort_order = orders[(curr_idx + 1) % len(orders)]
         self._save_current_config()
         self._apply_sort_order(reset_history=True)
@@ -1065,7 +1122,7 @@ class SlideshowApp:
         help_win = tk.Toplevel(self.root)
         self.help_window = help_win
         help_win.title("Atalhos e Ajuda do Slideshow")
-        help_win.geometry("570x660")
+        help_win.geometry("620x670")
         help_win.configure(bg="#1E1E1E")
         help_win.resizable(False, False)
         help_win.attributes("-topmost", True)
@@ -1096,10 +1153,10 @@ class SlideshowApp:
             ("Seta Direita", "Próxima Foto"),
             ("Seta Cima / Baixo", "Acelerar / Desacelerar intervalo"),
             ("D", "Digitar intervalo de tempo personalizado"),
-            ("O", "Alternar Ordem (Aleatória / Data / Alfabética)"),
+            ("O", "Alternar Ordem (Aleatória / Pastas: Data ⬇ ⬆ / Pastas: Nome A-Z Z-A)"),
             ("L", "Like ❤️ (Se houver Unlike, desfaz o unlike primeiro)"),
             ("U", "Unlike ❌ (Se houver Like, desfaz o like primeiro)"),
-            ("F", "Alternar Filtro (Todas -> Apenas Favoritas -> Apenas Unlikes)"),
+            ("F", "Alternar Filtro (Todas -> Favoritas -> Sem Unlikes -> Unlikes)"),
             ("I", "Alternar exibição dos Ícones de Status (❤️ / ❌)"),
             ("Shift+Delete", "Apagar do disco todas as fotos com Unlike (no filtro Unlikes)"),
             ("Ctrl+E", "Exportar favoritos/unlikes/configurações para Excel (.xlsx)"),

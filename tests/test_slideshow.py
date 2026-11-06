@@ -224,6 +224,10 @@ def test_app_like_unlike_progressive_logic():
             app.toggle_filter()
             assert app.filter_mode == "FAVORITES"
 
+            # Próximo filtro no ciclo: NO_UNLIKES (sem like + com like)
+            app.toggle_filter()
+            assert app.filter_mode == "NO_UNLIKES"
+
             # Marca img1 como unlike para permitir o modo UNLIKES
             app.favorites.add_unlike(img1)
             app.toggle_filter()
@@ -287,3 +291,122 @@ def test_highres_image_not_modified_by_enhancement():
     large_img = Image.new("RGB", (1200, 900), color="red")
     canvas = prepare_canvas_image(large_img, 400, 300, FramingMode.FIT, enhance_lowres=True)
     assert canvas.size == (400, 300)
+
+
+def test_filter_modes_filtering_playlist():
+    import tkinter as tk
+    from slideshow.app import SlideshowApp
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "filter_test.db"
+        img_fav = os.path.join(tmpdir, "fav.png")
+        img_neutral = os.path.join(tmpdir, "neutral.png")
+        img_unlike = os.path.join(tmpdir, "unlike.png")
+
+        Image.new("RGB", (10, 10), color="red").save(img_fav)
+        Image.new("RGB", (10, 10), color="green").save(img_neutral)
+        Image.new("RGB", (10, 10), color="blue").save(img_unlike)
+
+        all_imgs = [img_fav, img_neutral, img_unlike]
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            app = SlideshowApp(root=root, all_image_paths=all_imgs, delay_seconds=2.0)
+            app.favorites = FavoritesManager(db_path=db_path)
+            app.favorites.add_favorite(img_fav)
+            app.favorites.add_unlike(img_unlike)
+
+            # ALL mode: todas as 3 fotos
+            app.filter_mode = "ALL"
+            app._apply_sort_order(reset_history=True)
+            assert set(app.playlist) == {img_fav, img_neutral, img_unlike}
+
+            # FAVORITES mode: apenas img_fav
+            app.filter_mode = "FAVORITES"
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [img_fav]
+
+            # NO_UNLIKES mode: apenas img_fav e img_neutral (img_unlike filtrada fora)
+            app.filter_mode = "NO_UNLIKES"
+            app._apply_sort_order(reset_history=True)
+            assert set(app.playlist) == {img_fav, img_neutral}
+            assert img_unlike not in app.playlist
+
+            # UNLIKES mode: apenas img_unlike
+            app.filter_mode = "UNLIKES"
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [img_unlike]
+        finally:
+            root.destroy()
+
+
+def test_sort_order_modes_and_folder_grouping():
+    import time
+    import tkinter as tk
+    from slideshow.app import SlideshowApp
+    with tempfile.TemporaryDirectory() as tmpdir:
+        # Cria duas pastas: album_a e album_b
+        dir_a = os.path.join(tmpdir, "album_a")
+        dir_b = os.path.join(tmpdir, "album_b")
+        os.makedirs(dir_a, exist_ok=True)
+        os.makedirs(dir_b, exist_ok=True)
+
+        a1 = os.path.join(dir_a, "img_a1.png")
+        a2 = os.path.join(dir_a, "img_a2.png")
+        b1 = os.path.join(dir_b, "img_b1.png")
+        b2 = os.path.join(dir_b, "img_b2.png")
+
+        Image.new("RGB", (10, 10)).save(a1)
+        Image.new("RGB", (10, 10)).save(a2)
+        Image.new("RGB", (10, 10)).save(b1)
+        Image.new("RGB", (10, 10)).save(b2)
+
+        # Configura timestamps artificiais
+        # album_a: t=1000 (a1), t=2000 (a2) -> max=2000, min=1000
+        # album_b: t=3000 (b2), t=4000 (b1) -> max=4000, min=3000
+        os.utime(a1, (1000, 1000))
+        os.utime(a2, (2000, 2000))
+        os.utime(b2, (3000, 3000))
+        os.utime(b1, (4000, 4000))
+
+        all_imgs = [a1, a2, b1, b2]
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            app = SlideshowApp(root=root, all_image_paths=all_imgs, delay_seconds=2.0)
+
+            # 1. DATE_DESC: album_b (mais recente, b1 -> b2) depois album_a (a2 -> a1)
+            app.sort_order = SortOrder.DATE_DESC
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [b1, b2, a2, a1]
+
+            # 2. DATE_ASC: album_a (mais antigo, a1 -> a2) depois album_b (b2 -> b1)
+            app.sort_order = SortOrder.DATE_ASC
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [a1, a2, b2, b1]
+
+            # 3. NAME_ASC: album_a (a1 -> a2) depois album_b (b1 -> b2)
+            app.sort_order = SortOrder.NAME_ASC
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [a1, a2, b1, b2]
+
+            # 4. NAME_DESC: album_b (b2 -> b1) depois album_a (a2 -> a1)
+            app.sort_order = SortOrder.NAME_DESC
+            app._apply_sort_order(reset_history=True)
+            assert app.playlist == [b2, b1, a2, a1]
+
+            # 5. Test cycle_sort_order
+            app.sort_order = SortOrder.RANDOM
+            app.cycle_sort_order()
+            assert app.sort_order == SortOrder.DATE_DESC
+            app.cycle_sort_order()
+            assert app.sort_order == SortOrder.DATE_ASC
+            app.cycle_sort_order()
+            assert app.sort_order == SortOrder.NAME_ASC
+            app.cycle_sort_order()
+            assert app.sort_order == SortOrder.NAME_DESC
+            app.cycle_sort_order()
+            assert app.sort_order == SortOrder.RANDOM
+        finally:
+            root.destroy()

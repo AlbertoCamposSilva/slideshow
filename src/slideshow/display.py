@@ -20,8 +20,15 @@ class TransitionMode(Enum):
 
 class SortOrder(Enum):
     RANDOM = "Aleatória"
-    DATE = "Data"
-    NAME = "Alfabética (Caminho)"
+    DATE_DESC = "Pastas (Data Mais Recente)"
+    DATE_ASC = "Pastas (Data Mais Antiga)"
+    NAME_ASC = "Pastas (Nome A-Z)"
+    NAME_DESC = "Pastas (Nome Z-A)"
+
+    # Aliases para compatibilidade retroativa
+    DATE = "Pastas (Data Mais Recente)"
+    NAME = "Pastas (Nome A-Z)"
+
 
 
 class CaptionMode(Enum):

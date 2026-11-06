@@ -48,9 +48,9 @@ def main():
     parser.add_argument(
         "-o", "--order",
         dest="order",
-        choices=["random", "date", "name"],
+        choices=["random", "date", "date_desc", "date_asc", "name", "name_asc", "name_desc"],
         default="random",
-        help="Ordem das fotos: 'random' (aleatória), 'date' (data), 'name' (alfabética por arquivo)."
+        help="Ordem das fotos: 'random' (aleatória), 'date_desc'/'date' (data decrescente), 'date_asc' (data crescente), 'name_asc'/'name' (alfabética A-Z), 'name_desc' (alfabética Z-A)."
     )
     parser.add_argument(
         "--ram-limit",
@@ -81,7 +81,7 @@ def main():
     parser.add_argument(
         "-v", "--version",
         action="version",
-        version="Slideshow Pro 1.3.0"
+        version="Slideshow Pro 1.4.0"
     )
 
     args = parser.parse_args()

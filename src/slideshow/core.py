@@ -145,8 +145,12 @@ def run_slideshow(
     }
     order_map = {
         "random": SortOrder.RANDOM,
-        "date": SortOrder.DATE,
-        "name": SortOrder.NAME,
+        "date": SortOrder.DATE_DESC,
+        "date_desc": SortOrder.DATE_DESC,
+        "date_asc": SortOrder.DATE_ASC,
+        "name": SortOrder.NAME_ASC,
+        "name_asc": SortOrder.NAME_ASC,
+        "name_desc": SortOrder.NAME_DESC,
     }
 
     selected_framing = framing_map.get(framing.lower(), FramingMode.FIT)

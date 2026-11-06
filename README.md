@@ -30,7 +30,8 @@ Um apresentador de slides moderno, resiliente, modular e extensível para Window
   - **Like (`L`)**: adiciona aos favoritos. Se a foto possuir Unlike, o primeiro toque cancela o unlike.
   - **Unlike (`U`)**: marca como unlike. Se a foto possuir Like, o primeiro toque desfaz o like.
   - **Ícones de Status Visuais**: exibe ❤️ (Like) ou ❌ (Unlike) no canto superior direito (alternável via tecla **`I`**).
-  - **Filtro Trilateral (`F`)**: alterna entre *Todas as Fotos*, *Apenas Favoritas* e *Apenas Unlikes*.
+  - **Filtros Avançados (`F`)**: alterna em ciclo contínuo entre *Todas as Fotos*, *Apenas Favoritas* (❤️), *Sem Like + Com Like* (exclui apenas unlikes) e *Apenas Unlikes* (❌).
+  - **Estrutura de Ordenação por Pastas (`O`)**: cicla entre *Aleatória*, *Pastas (Data Mais Recente)*, *Pastas (Data Mais Antiga)*, *Pastas (Nome A-Z)* e *Pastas (Nome Z-A)*, mantendo as fotos agrupadas por pasta sequencialmente.
   - **Exclusão em Lote (`Shift+Delete`)**: quando no modo de filtro *Apenas Unlikes*, permite listar e apagar permanentemente todas as fotos com unlike do disco após confirmação segura.
 - **Persistência Automática de Preferências**:
   - Salva automaticamente as últimas configurações (velocidade, enquadramento, transição, ordem, legenda, tela cheia, fixação no topo e melhoria de baixa resolução) no banco do usuário.
@@ -92,10 +93,10 @@ run_slideshow(
 | **`Seta Direita`** | Próxima foto |
 | **`Seta Cima / Baixo`** | Acelerar / desacelerar intervalo |
 | **`D`** | Digitar intervalo de tempo personalizado em segundos |
-| **`O`** | Alternar ordem (Aleatória / Data / Alfabética) |
+| **`O`** | Alternar ordem: **Aleatória** ➔ **Pastas (Data Decrescente)** ➔ **Pastas (Data Crescente)** ➔ **Pastas (Nome A-Z)** ➔ **Pastas (Nome Z-A)** |
 | **`L`** | Like ❤️ (Se possuir Unlike, o 1º aperto desfaz o unlike) |
 | **`U`** | Unlike ❌ (Se possuir Like, o 1º aperto desfaz o like) |
-| **`F`** | Alternar filtro: **Todas as Fotos** ➔ **Apenas Favoritas** ➔ **Apenas Unlikes** |
+| **`F`** | Alternar filtro: **Todas as Fotos** ➔ **Apenas Favoritas** ➔ **Sem Like + Com Like (Sem Unlikes)** ➔ **Apenas Unlikes** |
 | **`I`** | Alternar exibição dos Ícones de Status (**❤️** / **❌**) no canto superior direito |
 | **`Shift+Delete`** | Apagar permanentemente do disco todas as fotos com Unlike (ativo no filtro Unlikes) |
 | **`E`** | Alternar Otimização de Baixa Resolução (Nitidez, Grão e Fundo Suave) |

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "slideshow-vault"
-version = "1.4.0"
+version = "1.4.1"
 description = "Apresentador de slides moderno, resiliente a OneDrive Personal Vault, com transições suaves, favoritos em SQLite (com exportação/importação Excel) e controle avançado."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -292,6 +292,11 @@ class SlideshowApp:
         if "show_status_icons" in cfg:
             self.show_status_icons = str(cfg["show_status_icons"]).strip().lower() in ("true", "1", "yes")
 
+        if "filter_mode" in cfg:
+            val = str(cfg["filter_mode"]).strip().upper()
+            if val in ("ALL", "FAVORITES", "NO_UNLIKES", "UNLIKES"):
+                self.filter_mode = val
+
     def _save_current_config(self):
         """Persiste as configurações atuais no banco de dados."""
         cfg = {
@@ -304,6 +309,7 @@ class SlideshowApp:
             "is_always_on_top": self.is_always_on_top,
             "enhancement_enabled": self.enhancement_enabled,
             "show_status_icons": self.show_status_icons,
+            "filter_mode": self.filter_mode,
         }
         self.favorites.save_config(cfg)
 

@@ -410,3 +410,34 @@ def test_sort_order_modes_and_folder_grouping():
             assert app.sort_order == SortOrder.RANDOM
         finally:
             root.destroy()
+
+
+def test_filter_mode_persistence():
+    import tkinter as tk
+    from slideshow.app import SlideshowApp
+    from slideshow.favorites import FavoritesManager
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        img = os.path.join(tmpdir, "img.png")
+        Image.new("RGB", (10, 10)).save(img)
+
+        root1 = tk.Tk()
+        root1.withdraw()
+        try:
+            app1 = SlideshowApp(root1, [img])
+            app1.favorites = FavoritesManager(db_path=os.path.join(tmpdir, "db.xlsx"))
+            app1.filter_mode = "NO_UNLIKES"
+            app1._save_current_config()
+        finally:
+            root1.destroy()
+
+        root2 = tk.Tk()
+        root2.withdraw()
+        try:
+            app2 = SlideshowApp(root2, [img])
+            app2.favorites = FavoritesManager(db_path=os.path.join(tmpdir, "db.xlsx"))
+            app2.filter_mode = "ALL"
+            app2._load_saved_config()
+            assert app2.filter_mode == "NO_UNLIKES"
+        finally:
+            root2.destroy()

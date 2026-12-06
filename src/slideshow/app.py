@@ -725,7 +725,10 @@ class SlideshowApp:
         if self.favorites.is_unliked(path):
             self.favorites.remove_unlike(path)
             self.show_toast("Unlike desfeito! (Foto neutra) ⚪", duration_ms=1800)
-            self._update_caption_overlay(path)
+            if not self._matches_current_filter(path):
+                self._remove_current_from_playlist()
+            else:
+                self._update_caption_overlay(path)
             return
 
         if self.favorites.is_favorite(path):
@@ -744,6 +747,45 @@ class SlideshowApp:
         self.show_toast("Favoritada! ❤️ Salva.", duration_ms=1800)
         self._update_caption_overlay(path)
 
+    def _matches_current_filter(self, path: str) -> bool:
+        """Verifica se a foto ainda pertence ao filtro ativo."""
+        if self.filter_mode == "FAVORITES":
+            return self.favorites.is_favorite(path)
+        if self.filter_mode == "NO_UNLIKES":
+            return not self.favorites.is_unliked(path)
+        if self.filter_mode == "UNLIKES":
+            return self.favorites.is_unliked(path)
+        return True
+
+    def _remove_current_from_playlist(self):
+        """Remove a foto atual da playlist e do histórico quando ela deixa de atender ao filtro ativo."""
+        if not (0 <= self.history_pos < len(self.history)):
+            return
+
+        removed_idx = self.history[self.history_pos]
+        if not (0 <= removed_idx < len(self.playlist)):
+            return
+
+        self.playlist.pop(removed_idx)
+        if not self.playlist:
+            self._apply_sort_order(reset_history=True)
+            self.next_slide()
+            return
+
+        new_history: List[int] = []
+        new_pos = -1
+        for i, idx in enumerate(self.history):
+            if idx == removed_idx:
+                continue
+            adjusted_idx = idx - 1 if idx > removed_idx else idx
+            if i <= self.history_pos:
+                new_pos = len(new_history)
+            new_history.append(adjusted_idx)
+
+        self.history = new_history
+        self.history_pos = new_pos
+        self.next_slide()
+
     def remove_like(self, event=None):
         """
         Lógica progressiva de Unlike / Dislike:
@@ -758,7 +800,10 @@ class SlideshowApp:
         if self.favorites.is_favorite(path):
             self.favorites.remove_favorite(path)
             self.show_toast("Removida dos favoritos! 🤍", duration_ms=1800)
-            self._update_caption_overlay(path)
+            if not self._matches_current_filter(path):
+                self._remove_current_from_playlist()
+            else:
+                self._update_caption_overlay(path)
             return
 
         if self.favorites.is_unliked(path):
@@ -775,7 +820,10 @@ class SlideshowApp:
 
         self.favorites.add_unlike(path, metadata)
         self.show_toast("Marcada com Unlike! ❌ Salvo.", duration_ms=1800)
-        self._update_caption_overlay(path)
+        if not self._matches_current_filter(path):
+            self._remove_current_from_playlist()
+        else:
+            self._update_caption_overlay(path)
 
     def toggle_filter(self, event=None):
         """Alterna ciclo de filtros: Todas as fotos -> Apenas Favoritas -> Sem Like + Com Like (Sem Unlikes) -> Apenas Unlikes."""
